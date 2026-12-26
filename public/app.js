@@ -95,6 +95,7 @@ async function refresh() {
     </div>`).join('') || 'No notifications.';
 
   if (me.permissions.includes('*') || me.permissions.includes('roles.manage')) await loadRoles();
+  if (me.permissions.includes('*') || me.permissions.includes('accounts.manage')) await loadAccounts();
   if (me.permissions.includes('*') || me.permissions.includes('branding.manage')) await loadBranding();
 }
 
@@ -199,6 +200,25 @@ async function loadRoles() {
     $('#roleEditor').textContent = error.message;
   }
 }
+
+
+async function loadAccounts() {
+  try {
+    const rows = await api('/admin/payment-accounts');
+    $('#accountRows').innerHTML = rows.map((a) => `<tr><td>${esc(a.provider)}${a.institution_name ? ' · '+esc(a.institution_name) : ''}</td><td>${esc(a.account_label)}</td><td>${esc(a.account_holder || '—')}</td><td>${esc(a.account_identifier)}</td><td>${esc(a.integration_status)}${a.is_active ? '' : ' · Inactive'}</td><td><button type="button" data-edit-account="${a.id}">Edit</button> <button type="button" class="secondary" data-disable-account="${a.id}">Deactivate</button></td></tr>`).join('') || '<tr><td colspan="6">No personal accounts saved.</td></tr>';
+    rows.forEach((a) => {
+      const edit = document.querySelector(`[data-edit-account="${a.id}"]`);
+      edit?.addEventListener('click', () => { const form=$('#accountForm'); for (const k of ['id','provider','institution_name','account_label','account_holder','account_identifier','account_type','notes']) form.elements[k].value = k==='id'?a.id:(a[k]||''); form.scrollIntoView({behavior:'smooth'}); });
+      document.querySelector(`[data-disable-account="${a.id}"]`)?.addEventListener('click', async () => { if(!confirm('Deactivate this account record?'))return; try { await api(`/admin/payment-accounts/${a.id}`,{method:'DELETE'}); await loadAccounts(); } catch(e) { $('#accountMsg').textContent=e.message; } });
+    });
+  } catch (e) { $('#accountRows').innerHTML=`<tr><td colspan="6">${esc(e.message)}</td></tr>`; }
+}
+$('#accountForm').addEventListener('submit', async (event) => {
+  event.preventDefault(); const form=event.currentTarget; const data=Object.fromEntries(new FormData(form)); const id=data.id; delete data.id;
+  try { if(id) await api(`/admin/payment-accounts/${id}`,{method:'PUT',body:JSON.stringify(data)}); else await api('/admin/payment-accounts',{method:'POST',body:JSON.stringify(data)}); form.reset(); form.elements.id.value=''; $('#accountMsg').textContent='Account record saved. No provider connection or payment verification was performed.'; await loadAccounts(); }
+  catch(e) { $('#accountMsg').textContent=e.message; }
+});
+$('#accountCancel').addEventListener('click',()=>{$('#accountForm').reset();$('#accountForm').elements.id.value='';$('#accountMsg').textContent='';});
 
 async function loadBranding() {
   try {

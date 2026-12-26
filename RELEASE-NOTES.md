@@ -1,11 +1,15 @@
-# v0.2.5 release notes
+# Release notes — Mesina Payment Notification Gateway
 
-- Fresh-install package only; it does not upgrade or replace an existing deployment.
-- Uses a unique Compose project (`mesina-payment-gateway-v025`).
-- PostgreSQL volume is Compose-managed and project-scoped; no hard-coded v0.2.1 or legacy volume is reused.
-- Installer refuses to overwrite its target directory or systemd unit and checks that the selected port is free.
-- Uses the configured PostgreSQL role/database (`mesina_payments`) in health checks and app connection settings.
-- Retains the v0.2.4 frontend/login-flow corrections.
-- VPN-first: binds only to the NetBird `wt0` IPv4 address.
+## v0.3.0
+- Added Super Admin-controlled personal payment account directory for GCash, Maya and banks.
+- Supports multiple records, active/inactive status and audit logging.
+- Added integration-status labels that explicitly distinguish saved metadata from a real connection or verified integration.
+- Added legal-use, Android Bridge and CRM readiness guidance in the admin UI.
+- Fixed `/api/auth/me` permission lookup to use `role_permissions.permission_key` (the deployed schema column), preventing the post-login 500 error.
+- Preserved the rule that repeated Android notifications never establish settlement or automatically verify a transaction.
 
-This installer requires a fresh target host or a free port on a host that already runs another deployment. It never removes Docker volumes.
+## Historical releases
+The supplied v0.2.5 archive and available project notes identify v0.2.1, v0.2.2, v0.2.3, v0.2.4 and v0.2.5 as prior versions, but do not contain complete per-version change records. The About page lists those versions without inventing undocumented changes.
+
+## Important limitations
+This release does not implement provider-side GCash/Maya/bank APIs, bank reconciliation, Android device enrollment UI, CRM API connectivity, or payment initiation. Account records are metadata only. Use official provider/bank records and authorized integration methods.

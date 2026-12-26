@@ -1,31 +1,16 @@
-# Mesina Farms Payment Notification Gateway v0.2.5
+# Mesina Farms Payment Notification Gateway v0.3.0
 
-Fresh-install package for Ubuntu 24 with Docker Compose and NetBird. The app binds only to the NetBird `wt0` IPv4 address. PostgreSQL is internal to the Docker network.
+Self-hosted, VPN-first payment notification review system. Designed to avoid paid system dependencies and to use personal payment accounts where the account holder is authorized.
+
+## Personal-account directory
+The Payment Accounts page stores labels, account holder, mobile/account identifier, bank/institution, type, notes and active status. It does **not** connect to the provider or authenticate into a wallet/bank. Never store PINs, OTPs, passwords, CVVs or banking credentials.
+
+## Legal and security boundaries
+- Use only accounts you own or are explicitly authorized to administer.
+- Use official apps and documented, permitted APIs/integrations.
+- Do not bypass security controls or automate transfers.
+- Notifications are observations, not proof of settlement. Reconcile with official records before verification.
+- Keep the gateway LAN/VPN-only; do not expose it publicly or open WAN ports.
 
 ## Install
-
-1. Install Docker and Compose if needed: `sudo bash scripts/install-docker-ubuntu.sh`
-2. Install/enrol NetBird and confirm `netbird status` reports Connected.
-3. Install `jq` and `curl`: `sudo apt update && sudo apt install -y jq curl`
-4. Run: `sudo bash scripts/install-gateway.sh`
-5. Choose a free application port (default 3088) and create the Super Admin password when prompted.
-
-The installer creates `/opt/mesina-payment-gateway-v025`, service `mesina-payment-gateway-v025`, and a new project-scoped PostgreSQL volume. It refuses to overwrite that path/service and refuses an occupied port. It does not remove or attach older volumes.
-
-## Database access
-
-Configured database: `mesina_payments`; configured role: `mesina_payments`. To list databases after installation:
-
-```bash
-sudo docker compose -f /opt/mesina-payment-gateway-v025/docker-compose.yml --env-file /opt/mesina-payment-gateway-v025/.env exec db psql -U mesina_payments -d mesina_payments -c '\dt'
-```
-
-## Operations
-
-```bash
-sudo systemctl status mesina-payment-gateway-v025
-sudo journalctl -u mesina-payment-gateway-v025 -n 100 --no-pager
-sudo docker compose -f /opt/mesina-payment-gateway-v025/docker-compose.yml --env-file /opt/mesina-payment-gateway-v025/.env ps
-```
-
-**Important:** This is a fresh installer, not an updater. Do not run it over an existing installation. It never runs `docker compose down -v` and never deletes volumes.
+See [INSTALL.md](INSTALL.md).

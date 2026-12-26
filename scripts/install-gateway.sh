@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SOURCE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TARGET="/opt/mesina-payment-gateway-v025"
-SERVICE="mesina-payment-gateway-v025"
+TARGET="/opt/mesina-payment-gateway-v030"
+SERVICE="mesina-payment-gateway-v030"
 cd "$SOURCE_ROOT"
 for cmd in docker netbird jq curl openssl ip ss; do
   command -v "$cmd" >/dev/null || { echo "Missing prerequisite: $cmd" >&2; exit 1; }
@@ -67,12 +67,12 @@ sudo systemctl enable --now "$SERVICE"
 HEALTH_URL="http://$VPN_IP:$APP_PORT/api/health"
 echo 'Waiting for application health...'
 for attempt in $(seq 1 36); do
-  if curl --connect-timeout 3 -fsS "$HEALTH_URL" >/tmp/mesina-payment-gateway-v025-health.json; then
+  if curl --connect-timeout 3 -fsS "$HEALTH_URL" >/tmp/mesina-payment-gateway-v030-health.json; then
     echo 'FRESH INSTALLATION SUCCESSFUL'
-    cat /tmp/mesina-payment-gateway-v025-health.json; echo
-    rm -f /tmp/mesina-payment-gateway-v025-health.json
+    cat /tmp/mesina-payment-gateway-v030-health.json; echo
+    rm -f /tmp/mesina-payment-gateway-v030-health.json
     echo "Private URL: $HEALTH_URL"
-    echo "Compose project: mesina-payment-gateway-v025"
+    echo "Compose project: mesina-payment-gateway-v030"
     echo 'PostgreSQL user/database: mesina_payments / mesina_payments'
     echo 'PostgreSQL volume: project-scoped and newly created by Docker Compose.'
     echo 'The existing v0.2.1 and legacy volumes were not mounted, modified, or deleted.'

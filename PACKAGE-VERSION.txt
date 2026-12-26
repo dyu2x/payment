@@ -1,3 +1,1 @@
-Mesina Farms Payment Notification Gateway
-Version: 0.2.5
-Release: fresh-install isolation; Compose-managed PostgreSQL volume; safe preflight checks; login-flow and dashboard fixes retained
+0.3.0

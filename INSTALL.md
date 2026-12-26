@@ -1,88 +1,23 @@
-# Installation Guide — v0.2.5
+# Installation — v0.3.0
 
-## Scope
+This is a fresh-install package. It creates its own Compose project and PostgreSQL volume. Do not point it at an existing v0.2.x data volume. The SQL file is an initial schema script and is run only when PostgreSQL initializes an empty data directory.
 
-This is a **fresh installer**, not an upgrade package. It installs a separate deployment at `/opt/mesina-payment-gateway-v025`, using Compose project `mesina-payment-gateway-v025`, systemd unit `mesina-payment-gateway-v025.service`, and a new project-scoped PostgreSQL volume.
+1. Copy/extract this package to a new directory on the Ubuntu VM.
+2. Copy `.env.example` to `.env`; set strong unique secrets and the correct private/VPN bind address and `PUBLIC_URL`. Do not reuse secrets from another deployment.
+3. Run `chmod 600 .env`.
+4. Run `docker compose up -d --build`.
+5. Check `docker compose ps` and `curl http://127.0.0.1:3088/api/health` (adjust port/bind address).
+6. Sign in using the Super Admin email/password configured in `.env`. Change the initial password after first login.
+7. Open Payment Accounts and add personal accounts you own or are authorized to administer.
 
-It does not attach, rename, migrate, overwrite, or delete either `mesina_payment_gateway_pgdata` or `mesina_payment_gateway_pgdata_v021`. It does not change the existing `/root/payment` deployment.
+## No paid dependencies
+The app and database are self-hosted. Docker, PostgreSQL and Node.js are open-source. This does not guarantee that your ISP, VPN, domain, electricity, mobile data or bank/e-wallet provider will never charge fees; those are outside the software. Avoid paid external payment gateways.
 
-## Requirements
+## Existing data safety
+Never run `docker compose down -v`, `docker volume prune`, or delete an existing PostgreSQL volume as part of this install. For an existing v0.2.x installation, back up and plan a separate tested migration before changing deployments.
 
-- Ubuntu 24.04
-- Docker Engine and Docker Compose plugin
-- NetBird connected, with IPv4 on interface `wt0`
-- `jq`, `curl`, `openssl`, `iproute2`
-- A free TCP port on the NetBird address (default 3088)
+## Legal use
+Use only personal accounts for which you are the owner or have explicit authorization. Use official provider apps and permitted integration channels. Do not collect or store PINs, OTPs, passwords, CVVs, or online-banking credentials. Do not bypass provider controls or initiate transfers through this notification system.
 
-Install Docker if required:
-
-```bash
-sudo bash scripts/install-docker-ubuntu.sh
-```
-
-Install helper tools if required:
-
-```bash
-sudo apt update
-sudo apt install -y jq curl openssl iproute2
-```
-
-Ensure NetBird is connected before continuing:
-
-```bash
-netbird status
-ip -4 addr show wt0
-```
-
-## Fresh installation
-
-Run from the extracted v0.2.5 directory:
-
-```bash
-sudo bash scripts/install-gateway.sh
-```
-
-The installer:
-
-1. Refuses to overwrite `/opt/mesina-payment-gateway-v025` or its systemd unit.
-2. Requires a connected NetBird interface and binds the app only to its `wt0` IPv4 address.
-3. Asks for a free application port and Super Admin email/password.
-4. Generates unique PostgreSQL, session, JWT, and device secrets.
-5. Writes a root-only `.env` file.
-6. Validates that app and database use the same configured PostgreSQL username/password.
-7. Creates a new Compose-managed project volume; no hard-coded legacy volume name is used.
-8. Starts the service and waits for the health endpoint.
-
-The configured database name and role are both `mesina_payments`. Do not assume the PostgreSQL role is `postgres`.
-
-## Verify
-
-```bash
-sudo systemctl status mesina-payment-gateway-v025
-sudo docker compose -f /opt/mesina-payment-gateway-v025/docker-compose.yml --env-file /opt/mesina-payment-gateway-v025/.env ps
-curl -fsS http://NETBIRD_IP:3088/api/health
-```
-
-Replace `NETBIRD_IP` and port with the values shown by the installer.
-
-List database tables:
-
-```bash
-sudo docker compose -f /opt/mesina-payment-gateway-v025/docker-compose.yml --env-file /opt/mesina-payment-gateway-v025/.env exec db psql -U mesina_payments -d mesina_payments -c '\\dt'
-```
-
-## Logs and service control
-
-```bash
-sudo journalctl -u mesina-payment-gateway-v025 -n 100 --no-pager
-sudo systemctl restart mesina-payment-gateway-v025
-sudo systemctl stop mesina-payment-gateway-v025
-```
-
-## Data safety
-
-Never use `docker compose down -v` for routine maintenance. This package does not include a volume deletion step. Back up PostgreSQL before any manual database maintenance. Keep `/opt/mesina-payment-gateway-v025/.env` private; it contains credentials and signing secrets.
-
-## Existing deployment
-
-If you are using the current `/root/payment` deployment, do not run this installer on that same server unless you intentionally want a second independent instance and choose a free port. This package is not an updater. Your existing containers and both existing volumes are left alone.
+## Feature limitations
+v0.3.0 adds account metadata only. Android device enrollment UI, CRM API connection, official provider API integrations, bank reconciliation and payment initiation are not included. The existing bridge ingest endpoint accepts authenticated device notifications; it is not a provider-certified integration. Verify every payment against authoritative provider/bank records.

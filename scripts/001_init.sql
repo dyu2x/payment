@@ -126,6 +126,7 @@ INSERT INTO permissions(key,description) VALUES
  ('users.manage','Manage users'),
  ('roles.manage','Manage roles and permissions'),
  ('branding.manage','Manage application branding'),
+ ('accounts.manage','Manage personal payment account records'),
  ('settings.manage','Manage system settings'),
  ('reports.export','Export reports'),
  ('audit.view','View audit history')
@@ -134,7 +135,7 @@ ON CONFLICT(key) DO NOTHING;
 -- Initial safe role defaults; Super Admin bypasses permission checks in application logic.
 INSERT INTO role_permissions(role_id,permission_key)
 SELECT r.id,p.key FROM roles r CROSS JOIN permissions p
-WHERE r.name='Admin' AND p.key IN ('dashboard.view','transactions.view','transactions.verify','transactions.reject','messages.manage','devices.manage','users.manage','reports.export','audit.view')
+WHERE r.name='Admin' AND p.key IN ('dashboard.view','transactions.view','transactions.verify','transactions.reject','messages.manage','devices.manage','users.manage','accounts.manage','reports.export','audit.view')
 ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions(role_id,permission_key)
 SELECT r.id,p.key FROM roles r CROSS JOIN permissions p
@@ -150,3 +151,23 @@ INSERT INTO app_settings(key,value) VALUES
  ('general', jsonb_build_object('timezone','Asia/Manila','locale','en-PH','currency','PHP')),
  ('verification', jsonb_build_object('secondObservationDelaySeconds',60,'requireIndependentObservation',true))
 ON CONFLICT(key) DO NOTHING;
+
+-- Personal payment account directory. Metadata only: never store PINs, OTPs,
+-- passwords, CVVs, or online-banking credentials in this table.
+CREATE TABLE IF NOT EXISTS payment_accounts (
+ id BIGSERIAL PRIMARY KEY,
+ provider TEXT NOT NULL CHECK(provider IN ('GCash','Maya','Bank')),
+ institution_name TEXT NOT NULL DEFAULT '',
+ account_label TEXT NOT NULL,
+ account_holder TEXT NOT NULL DEFAULT '',
+ account_identifier TEXT NOT NULL,
+ account_type TEXT NOT NULL DEFAULT '',
+ notes TEXT NOT NULL DEFAULT '',
+ is_active BOOLEAN NOT NULL DEFAULT TRUE,
+ integration_status TEXT NOT NULL DEFAULT 'Not connected' CHECK(integration_status IN ('Not connected','Configured only','Connected - unverified','Verified integration')),
+ created_by BIGINT REFERENCES users(id),
+ updated_by BIGINT REFERENCES users(id),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_payment_accounts_provider ON payment_accounts(provider,is_active);

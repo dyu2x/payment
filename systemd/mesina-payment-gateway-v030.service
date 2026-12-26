@@ -1,0 +1,16 @@
+[Unit]
+Description=Mesina Farms Payment Notification Gateway v0.3.0
+Requires=docker.service netbird.service
+After=docker.service netbird.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/mesina-payment-gateway-v030
+ExecStart=/usr/bin/docker compose up -d --build
+ExecStop=/usr/bin/docker compose stop
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

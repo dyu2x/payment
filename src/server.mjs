@@ -77,7 +77,7 @@ const requirePermission = key => asyncRoute(async(req,res,next)=>{
 async function audit(userId,action,type,id,details={}) {
   await pool.query('INSERT INTO audit_log(actor_user_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5)',[userId,action,type,String(id??''),details]);
 }
-app.get('/api/health',asyncRoute(async(req,res)=>{await pool.query('SELECT 1');res.json({status:'ok',application:'Payment Notification Gateway',version:'0.2.5',timezone:'Asia/Manila'});}));
+app.get('/api/health',asyncRoute(async(req,res)=>{await pool.query('SELECT 1');res.json({status:'ok',application:'Payment Notification Gateway',version:'0.3.0',timezone:'Asia/Manila'});}));
 app.get('/api/public-config',asyncRoute(async(req,res)=>{const q=await pool.query("SELECT value FROM app_settings WHERE key='branding'");res.json(q.rows[0]?.value||{});}));
 app.post('/api/auth/login',asyncRoute(async(req,res)=>{
   const email=String(req.body.email||'').trim().toLowerCase(), password=String(req.body.password||'');
@@ -88,7 +88,7 @@ app.post('/api/auth/login',asyncRoute(async(req,res)=>{
 }));
 app.post('/api/auth/logout',(req,res)=>req.session.destroy(()=>res.json({ok:true})));
 app.get('/api/auth/me',auth,asyncRoute(async(req,res)=>{
-  const p=await pool.query(`SELECT p.key FROM role_permissions p JOIN users u ON u.role_id=p.role_id WHERE u.id=$1`,[req.user.id]);
+  const p=await pool.query(`SELECT p.permission_key AS key FROM role_permissions p JOIN users u ON u.role_id=p.role_id WHERE u.id=$1`,[req.user.id]);
   res.json({user:req.user,permissions:req.user.is_super_admin?['*']:p.rows.map(x=>x.key)});
 }));
 app.get('/api/dashboard',auth,requirePermission('dashboard.view'),asyncRoute(async(req,res)=>{
@@ -124,6 +124,36 @@ app.put('/api/admin/branding',auth,requirePermission('branding.manage'),asyncRou
  await pool.query("UPDATE app_settings SET value=value || $1::jsonb,updated_by=$2,updated_at=now() WHERE key='branding'",[JSON.stringify(value),req.user.id]);
  await audit(req.user.id,'branding.updated','settings','branding',Object.keys(value));res.json({ok:true});
 }));
+// Payment account directory: stores non-secret personal account metadata only.
+app.get('/api/admin/payment-accounts',auth,requirePermission('accounts.manage'),asyncRoute(async(req,res)=>{
+ const q=await pool.query(`SELECT id,provider,institution_name,account_label,account_holder,account_identifier,account_type,notes,is_active,integration_status,created_at,updated_at FROM payment_accounts ORDER BY provider,account_label`);
+ res.json(q.rows);
+}));
+app.post('/api/admin/payment-accounts',auth,requirePermission('accounts.manage'),asyncRoute(async(req,res)=>{
+ const provider=String(req.body.provider||''), label=String(req.body.account_label||'').trim(), identifier=String(req.body.account_identifier||'').trim();
+ if(!['GCash','Maya','Bank'].includes(provider)||!label||!identifier) return res.status(400).json({error:'Provider, account label and account identifier are required.'});
+ const institution=String(req.body.institution_name||'').trim(), holder=String(req.body.account_holder||'').trim(), type=String(req.body.account_type||'').trim(), notes=String(req.body.notes||'').trim();
+ if([label,identifier,institution,holder,type,notes].some(x=>x.length>160)||notes.length>1000) return res.status(400).json({error:'Account fields exceed the allowed length.'});
+ const q=await pool.query(`INSERT INTO payment_accounts(provider,institution_name,account_label,account_holder,account_identifier,account_type,notes,created_by,updated_by)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8) RETURNING id`,[provider,institution,label,holder,identifier,type,notes,req.user.id]);
+ await audit(req.user.id,'payment_account.created','payment_account',q.rows[0].id,{provider,account_label:label});res.status(201).json({ok:true,id:q.rows[0].id});
+}));
+app.put('/api/admin/payment-accounts/:id',auth,requirePermission('accounts.manage'),asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id), provider=String(req.body.provider||''), label=String(req.body.account_label||'').trim(), identifier=String(req.body.account_identifier||'').trim();
+ if(!Number.isSafeInteger(id)||id<1||!['GCash','Maya','Bank'].includes(provider)||!label||!identifier)return res.status(400).json({error:'Invalid account details.'});
+ const status=String(req.body.integration_status||'Not connected');
+ if(!['Not connected','Configured only','Connected - unverified','Verified integration'].includes(status))return res.status(400).json({error:'Invalid integration status.'});
+ const vals=[String(req.body.institution_name||'').trim(),label,String(req.body.account_holder||'').trim(),identifier,String(req.body.account_type||'').trim(),String(req.body.notes||'').trim()];
+ if(vals.some(x=>x.length>160)||vals[5].length>1000)return res.status(400).json({error:'Account fields exceed the allowed length.'});
+ const q=await pool.query(`UPDATE payment_accounts SET provider=$1,institution_name=$2,account_label=$3,account_holder=$4,account_identifier=$5,account_type=$6,notes=$7,is_active=$8,integration_status=$9,updated_by=$10,updated_at=now() WHERE id=$11 RETURNING id`,[provider,...vals,req.body.is_active!==false,status,req.user.id,id]);
+ if(!q.rowCount)return res.status(404).json({error:'Payment account not found.'});
+ await audit(req.user.id,'payment_account.updated','payment_account',id,{provider,account_label:label,is_active:req.body.is_active!==false,integration_status:status});res.json({ok:true});
+}));
+app.delete('/api/admin/payment-accounts/:id',auth,requirePermission('accounts.manage'),asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id);const q=await pool.query('UPDATE payment_accounts SET is_active=false,updated_by=$1,updated_at=now() WHERE id=$2 RETURNING id',[req.user.id,id]);
+ if(!q.rowCount)return res.status(404).json({error:'Payment account not found.'});await audit(req.user.id,'payment_account.deactivated','payment_account',id,{});res.json({ok:true});
+}));
+
 app.post('/api/payment-bridge/notifications',asyncRoute(async(req,res)=>{
  const deviceId=String(req.get('X-Mesina-Device-Id')||''), password=String(req.get('X-Mesina-Device-Password')||'');
  const q=await pool.query('SELECT * FROM payment_devices WHERE device_id=$1 AND is_active=true',[deviceId]);
